@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#ffffff">
+    <title>KU²OCR-Web · 古典籍文字認識 / Classical Text Recognition</title>
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="stylesheet" href="/style.css?v=1.5.1">
+    <script src="/i18n.js?v=1.5.0" defer></script>
+    <script src="/text-sync.js?v=1.5.0" defer></script>
+    <script src="/app.js?v=1.5.1" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="KU²OCR"><img class="brand-logo" src="/logo.png" alt="KU²OCR" width="72" height="72"><span class="brand-copy"><span class="brand-name">KU²OCR</span><span class="brand-meaning" lang="en">KU²: Kyoto University × Kuzushiji</span></span></a>
+      <div class="version-badge">
+        <strong>KU²OCR-Web</strong>
+        <span class="cpu-badge" data-i18n="cpuExecution">CPU 実行</span>
+      </div>
+    </header>
+    <main>
+      <div class="workspace">
+        <section class="card result-card">
+          <div class="upload-toolbar" id="dropzone">
+            <div class="upload-actions">
+              <button id="choose-button" class="secondary" data-i18n="selectImages">画像を選択</button>
+              <input id="file-input" type="file" accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff" multiple hidden>
+              <button id="recognize-button" class="primary" disabled><span data-i18n="start">認識を開始</span><span>→</span></button>
+              <button id="clear-button" class="link-button" disabled data-i18n="clear">クリア</button>
+            </div>
+            <div class="upload-secondary">
+              <span id="queue-count" hidden></span>
+              <button id="sample-button" class="secondary" data-i18n="sampleShort">サンプル</button>
+              <div class="image-export">
+                <label for="image-export-view" data-i18n="saveView">保存する画像</label>
+                <select id="image-export-view" disabled>
+                  <option value="original">原画像 / Original</option>
+                  <option value="overlay" disabled>文字を重ねる / Text overlay</option>
+                  <option value="reconstruction" disabled>文字を再配置 / Text reconstruction</option>
+                </select>
+                <button id="download-image" class="secondary" disabled data-i18n="png">PNG を保存 ↓</button>
+              </div>
+            </div>
+          </div>
+          <div id="progress-panel" class="central-progress" hidden>
+            <div class="progress-caption">
+              <span id="progress-message" data-i18n="preparing">準備中…</span>
+              <button id="cancel-button" class="link-button" data-i18n="stop">停止</button>
+            </div>
+            <progress id="progress" max="100" value="0"></progress>
+            <small id="progress-detail"></small>
+          </div>
+          <div class="result-heading">
+            <div>
+              <h2 id="page-title" data-i18n="preview">画像プレビュー</h2>
+            </div>
+            <div class="page-navigation">
+              <button id="previous-page" class="icon-button" aria-label="前のページ / Previous page" data-i18n-aria="previous" disabled>←</button>
+              <span id="page-counter">0 / 0</span>
+              <button id="next-page" class="icon-button" aria-label="次のページ / Next page" data-i18n-aria="next" disabled>→</button>
+            </div>
+          </div>
+          <div class="comparison-options" role="group" aria-label="表示する画像 / Views to display" data-i18n-aria="comparisonViews">
+            <label><input type="checkbox" data-view="original" checked disabled><span data-i18n="original">原画像</span></label>
+            <label><input type="checkbox" data-view="overlay" checked disabled><span data-i18n="overlay">文字を重ねる</span></label>
+            <label><input type="checkbox" data-view="reconstruction" checked disabled><span data-i18n="paper">文字を再配置</span></label>
+          </div>
+          <div class="character-edit-toolbar" role="group" data-i18n-aria="imageCharacterEditing">
+            <span id="image-edit-hint" data-i18n="imageEditHint">画像内の文字をクリックして選択</span>
+            <div>
+              <button id="add-character" class="secondary" disabled aria-pressed="false" data-i18n="addCharacter">文字を追加</button>
+              <button id="delete-character" class="secondary" disabled data-i18n="deleteCharacter">選択文字を削除</button>
+              <button id="undo-character" class="secondary" disabled data-i18n="undoCharacter">元に戻す</button>
+            </div>
+            <label id="added-size-control" hidden><span data-i18n="characterSize">文字サイズ (px)</span><input id="added-character-size" type="number" min="5" max="1000" step="any" required></label>
+          </div>
+          <div class="image-viewport" id="image-viewport">
+            <div class="empty-state" id="empty-state">
+              <p data-i18n="emptyHint">
+                画像を読み込むと、原画像と認識結果がここに表示されます。
+              </p>
+              <button id="empty-sample" class="secondary" data-i18n="emptySample">サンプル画像を使う →</button>
+            </div>
+            <div class="image-comparison" id="image-comparison" tabindex="0" data-i18n-aria="imageCharacterEditing" hidden>
+              <canvas id="preview-canvas" hidden aria-label="原画像 / Original" data-i18n-aria="original"></canvas>
+              <svg class="reconstruction-definitions" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false">
+                <defs><g id="reconstruction-glyphs" fill="#000" font-weight="700" text-anchor="middle" dominant-baseline="central"></g></defs>
+              </svg>
+              <svg id="overlay-layer" xmlns="http://www.w3.org/2000/svg" role="img" hidden aria-label="文字を重ねる / Text overlay" data-i18n-aria="overlay" text-rendering="geometricPrecision">
+                <use href="#reconstruction-glyphs"></use>
+              </svg>
+              <svg id="reconstruction-layer" xmlns="http://www.w3.org/2000/svg" role="img" hidden aria-label="文字を再配置 / Text reconstruction" data-i18n-aria="paper" text-rendering="geometricPrecision">
+                <rect width="100%" height="100%" fill="#fff"></rect>
+                <use href="#reconstruction-glyphs"></use>
+                <rect id="reconstruction-selection" fill="#00000018" hidden></rect>
+              </svg>
+              <span class="comparison-label" data-comparison-view="original" hidden data-i18n="original">原画像</span>
+              <span class="comparison-label" data-comparison-view="overlay" hidden data-i18n="overlay">文字を重ねる</span>
+              <span class="comparison-label" data-comparison-view="reconstruction" hidden data-i18n="paper">文字を再配置</span>
+              <div id="comparison-divider-original" class="comparison-divider" data-divider="0" role="slider" tabindex="0" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="33.33" aria-controls="overlay-layer reconstruction-layer" hidden>
+                <span class="comparison-grip" aria-hidden="true">↔</span>
+              </div>
+              <div id="comparison-divider-reconstruction" class="comparison-divider" data-divider="1" role="slider" tabindex="0" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="66.67" aria-controls="overlay-layer reconstruction-layer" hidden>
+                <span class="comparison-grip" aria-hidden="true">↔</span>
+              </div>
+            </div>
+          </div>
+          <div class="image-footer">
+            <span id="image-info" data-i18n="waitingImage">画像の読み込み待ち</span>
+            <div>
+              <button id="zoom-out" class="icon-button" aria-label="縮小 / Zoom out" data-i18n-aria="zoomOut" disabled>−</button>
+              <button id="zoom-reset" class="link-button" disabled data-i18n="fit">画面に合わせる</button>
+              <button id="zoom-in" class="icon-button" aria-label="拡大 / Zoom in" data-i18n-aria="zoomIn" disabled>＋</button>
+            </div>
+          </div>
+          <div class="output-heading">
+            <div class="tabs" role="tablist" aria-label="認識結果 / Recognition output" data-i18n-aria="outputs">
+              <button class="active" id="tab-text" data-tab="text" role="tab" aria-selected="true" aria-controls="panel-text" data-i18n="text">認識テキスト</button>
+              <button id="tab-characters" data-tab="characters" role="tab" aria-selected="false" aria-controls="panel-characters" data-i18n="characters">文字の詳細</button>
+              <button id="tab-json" data-tab="json" role="tab" aria-selected="false" aria-controls="panel-json" data-i18n="json">JSON データ</button>
+            </div>
+            <span id="result-stats" data-i18n="notRecognized">未認識</span>
+          </div>
+          <div class="output-panel" id="panel-text" role="tabpanel" aria-labelledby="tab-text">
+            <div class="text-update-bar">
+              <button id="update-recognized-text" class="secondary" disabled data-i18n="updateRecognizedText">認識テキストを更新</button>
+              <span id="text-sync-status" data-i18n="textSyncHint" role="status" aria-live="polite">画像の文字編集は更新ボタンで反映</span>
+            </div>
+            <div class="text-toolbar">
+              <span id="text-hint" data-i18n="readingHint">KU² の読み順・手動修正可能</span>
+              <div>
+                <label><input type="checkbox" id="vertical-text"><span data-i18n="vertical">縦書き</span></label>
+                <button id="copy-text" class="link-button" disabled data-i18n="copy">テキストをコピー</button>
+              </div>
+            </div>
+            <textarea id="recognized-text" lang="ja" wrap="off" aria-label="認識テキスト・手動修正可能 / Recognized text, editable" data-i18n-aria="editable" placeholder="認識が完了すると、ここにテキストが表示されます。" data-i18n-placeholder="placeholder" disabled spellcheck="false"></textarea>
+          </div>
+          <div class="output-panel" id="panel-characters" role="tabpanel" aria-labelledby="tab-characters" hidden>
+            <p class="table-hint" data-i18n="candidateHint">
+              行をクリックすると画像内の文字を表示します。候補は分類モデルの上位 5 件です。
+            </p>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="order">順序</th>
+                    <th data-i18n="character">文字</th>
+                    <th data-i18n="confidence">信頼度</th>
+                    <th data-i18n="candidates">候補文字</th>
+                  </tr>
+                </thead>
+                <tbody id="character-rows"></tbody>
+              </table>
+              <p id="characters-empty" data-i18n="charactersEmpty">
+                認識後に文字の座標と候補を確認できます。
+              </p>
+            </div>
+          </div>
+          <div class="output-panel" id="panel-json" role="tabpanel" aria-labelledby="tab-json" hidden>
+            <pre id="json-output">{}</pre>
+          </div>
+          <div class="export-bar">
+            <span id="export-hint" data-i18n="exportCurrent">現在のページを書き出す</span>
+            <div>
+              <button class="secondary" id="export-txt" disabled lang="en">TXT ↓</button>
+              <button class="secondary" id="export-json" disabled lang="en">JSON ↓</button>
+              <button class="secondary" id="export-xml" disabled lang="en">XML ↓</button>
+            </div>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <span>KU²OCR-Web</span>
+        <div class="footer-app bilingual">
+          <span class="bi-ja" lang="ja">これは <a href="https://github.com/RuiyangJu/KU2-OCR/" target="_blank" rel="noopener noreferrer">KU²OCR</a> の Web 版です</span>
+          <span class="bi-en" lang="en">This is a web version of <a href="https://github.com/RuiyangJu/KU2-OCR/" target="_blank" rel="noopener noreferrer">KU²OCR</a></span>
+        </div>
+        <div class="footer-developer bilingual">
+          <span class="bi-ja" lang="ja">開発者：<a href="https://ruiyangju.github.io/" target="_blank" rel="noopener noreferrer">Ruiyang Ju</a></span>
+          <span class="bi-en" lang="en">Developer: <a href="https://ruiyangju.github.io/" target="_blank" rel="noopener noreferrer">Ruiyang Ju</a></span>
+        </div>
+      </footer>
+    </main>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <dialog id="add-character-dialog" aria-labelledby="add-character-title">
+      <form id="add-character-form">
+        <h2 id="add-character-title" data-i18n="addCharacter">文字を追加</h2>
+        <label for="new-character" data-i18n="oneCharacter">追加する 1 文字</label>
+        <input id="new-character" type="text" maxlength="16" required autocomplete="off" spellcheck="false" autofocus>
+        <label for="new-character-size" data-i18n="characterSize">文字サイズ (px)</label>
+        <input id="new-character-size" type="number" min="5" max="1000" step="any" required>
+        <p data-i18n="addedCharacterHint">追加後はドラッグで位置を調整できます</p>
+        <div class="dialog-actions">
+          <button id="cancel-add-character" type="button" class="secondary" data-i18n="cancelAddCharacter">キャンセル</button>
+          <button type="submit" class="secondary" data-i18n="confirmAddCharacter">追加</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
