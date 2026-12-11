@@ -8,3 +8,8 @@ pip install -r requirements.txt
 ## Models
 Download the models from the Release and extract them into the KU2-OCR-Web directory.
 
+## Run
+```
+cd KU2-OCR-Web
+./start.sh
+```
