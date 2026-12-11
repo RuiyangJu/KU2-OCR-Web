@@ -1,6 +1,6 @@
-# KU2-OCR-Web
+# KU²OCR-Web
 
-Web interface for **KU2OCR** (*Efficient OCR for Japanese Historical Books*).
+Web interface for **KU²OCR** (*Efficient OCR for Japanese Historical Books*).
 
 ## Environment Setup
 
