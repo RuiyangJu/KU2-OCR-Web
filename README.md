@@ -23,3 +23,8 @@ Navigate to the project directory and start the web application:
 cd KU2-OCR-Web
 ./start.sh
 ```
+
+## Citation
+If you find our paper useful in your research, please consider citing:
+```
+```
